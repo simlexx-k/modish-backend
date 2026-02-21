@@ -1,0 +1,88 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "rules/*.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+scrape_configs:
+  # ============================================================================
+  # MODISH MIX BACKEND MONITORING
+  # ============================================================================
+  
+  - job_name: 'modish-mix-backend'
+    static_configs:
+      - targets: ['backend:8005']
+    metrics_path: '/health/metrics'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    honor_labels: true
+    
+  # ============================================================================
+  # DATABASE MONITORING
+  # ============================================================================
+  
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    
+  # ============================================================================
+  # REDIS MONITORING
+  # ============================================================================
+  
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    
+  # ============================================================================
+  # ELASTICSEARCH MONITORING
+  # ============================================================================
+  
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch:9200']
+    metrics_path: '/_prometheus/metrics'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    
+  # ============================================================================
+  # MINIO MONITORING
+  # ============================================================================
+  
+  - job_name: 'minio'
+    static_configs:
+      - targets: ['minio:9000']
+    metrics_path: '/minio/v2/metrics/cluster'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    
+  # ============================================================================
+  # NGINX MONITORING
+  # ============================================================================
+  
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx:80']
+    metrics_path: '/nginx_status'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    
+  # ============================================================================
+  # PROMETHEUS SELF-MONITORING
+  # ============================================================================
+  
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+    scrape_interval: 30s
+    scrape_timeout: 10s
