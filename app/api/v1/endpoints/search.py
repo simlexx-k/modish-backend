@@ -85,6 +85,7 @@ async def search_products(
             search_result = SearchResult(
                 id=result["id"],
                 sku=result["sku"],
+                slug=result.get("slug"),
                 name=result["name"],
                 description=result["description"],
                 price=Decimal(str(result["price"])),

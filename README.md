@@ -1,308 +1,180 @@
-# Modish Mix Store - Backend API
+# Modish Mix Backend API
 
-A high-performance, scalable e-commerce backend API built with FastAPI for the Kenyan market.
+FastAPI backend for the Modish Mix ecommerce platform (storefront + admin console), with M-Pesa payments, WorkOS authentication flows, and admin operations endpoints.
 
-## 🚀 Features
+## Stack
 
-- **FastAPI Framework**: Modern, fast web framework for building APIs
-- **Async Database**: PostgreSQL with SQLAlchemy async ORM
-- **Redis Integration**: Caching, sessions, and background tasks
-- **M-Pesa Integration**: Local mobile money payment processing
-- **Multi-currency Support**: KES (primary) with international currency support
-- **Localization**: English (primary) with Swahili fallback
-- **KRA Compliance**: VAT integration and tax reporting
-- **Security**: JWT authentication, rate limiting, and CORS
-- **Monitoring**: Health checks, logging, and metrics
+- FastAPI
+- SQLAlchemy 2.x (async) + `asyncpg`
+- PostgreSQL
+- Redis
+- Alembic
+- Docker / Docker Compose
 
-## 🏗️ Architecture
+## Core Capabilities
 
-```
+- Catalog, categories, cart, orders, and user profile APIs
+- M-Pesa STK push payments + callback handling
+- Payment status sync/reconciliation endpoints (for pending/processing recovery)
+- WorkOS OAuth / SSO callback flows
+- JWT token issuance/refresh
+- Admin endpoints for products, orders, and payments operations
+- CORS, rate-limiting/security middleware, structured logging
+
+## Repository Layout
+
+```text
 backend/
 ├── app/
-│   ├── api/            # API endpoints and routers
-│   ├── core/           # Configuration, logging, security
-│   ├── crud/           # Database CRUD operations
-│   ├── db/             # Database configuration and models
-│   ├── models/         # SQLAlchemy models
-│   ├── schemas/        # Pydantic schemas
-│   ├── services/       # Business logic services
-│   └── utils/          # Utility functions
-├── tests/              # Test suite
-├── docs/               # API documentation
-├── requirements.txt    # Python dependencies
-└── README.md          # This file
+│   ├── api/           # FastAPI endpoints and routers
+│   ├── core/          # config, logging, security
+│   ├── db/            # engine/session setup
+│   ├── models/        # SQLAlchemy models
+│   ├── schemas/       # Pydantic schemas
+│   ├── services/      # external integrations (M-Pesa, WorkOS, etc.)
+│   └── ...
+├── alembic/
+├── docker-compose.yml
+├── docker-compose.production.yml
+├── requirements.txt
+└── README.md
 ```
 
-## 🛠️ Tech Stack
-
-- **Framework**: FastAPI 0.104+
-- **Database**: PostgreSQL 14+ with asyncpg
-- **ORM**: SQLAlchemy 2.0+ (async)
-- **Cache**: Redis 6+
-- **Authentication**: JWT with OAuth2
-- **Payments**: M-Pesa, Stripe
-- **Notifications**: SMS, WhatsApp, USSD
-- **Deployment**: Docker + Kubernetes
-
-## 📋 Prerequisites
+## Prerequisites
 
 - Python 3.12+
 - PostgreSQL 14+
 - Redis 6+
-- Docker (optional)
+- Docker / Docker Compose (optional, but recommended for local stack)
 
-## 🚀 Quick Start
+## Local Development
 
-### 1. Clone and Setup
+### Option A: Python virtualenv
 
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Environment Configuration
+Run the API:
 
-Create a `.env` file in the backend directory:
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8005
+```
+
+### Option B: Docker Compose
+
+```bash
+cd backend
+docker compose up --build
+```
+
+## Environment Configuration
+
+Use the provided env templates/examples in the repo (for local, docker, and production variants), then set the required values.
+
+Minimum local settings typically include:
 
 ```env
-# Application
 ENVIRONMENT=development
 DEBUG=true
-SECRET_KEY=your-secret-key-here
-
-# Database
+SECRET_KEY=change-me
 DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/modish_mix
-
-# Redis
 REDIS_URL=redis://localhost:6379/0
-
-# M-Pesa (Sandbox)
-MPESA_CONSUMER_KEY=your-mpesa-consumer-key
-MPESA_CONSUMER_SECRET=your-mpesa-consumer-secret
-MPESA_PASSKEY=your-mpesa-passkey
-MPESA_SHORTCODE=your-mpesa-shortcode
-MPESA_CALLBACK_URL=https://modish.a3slabs.co.ke/api/v1/payments/mpesa/callback
-BACKEND_BASE_URL=https://modish.a3slabs.co.ke
-
-# Stripe
-STRIPE_SECRET_KEY=your-stripe-secret-key
-STRIPE_WEBHOOK_SECRET=your-stripe-webhook-secret
-
-# Africa's Talking
-AT_API_KEY=your-at-api-key
-AT_USERNAME=your-at-username
-AT_SHORTCODE=your-at-shortcode
-
-# Cloudflare Tunnel (optional)
-CLOUDFLARE_TUNNEL_TOKEN=your-cloudflare-tunnel-token
+BACKEND_BASE_URL=http://localhost:8005
 ```
 
-### 3. Database Setup
+### WorkOS (OAuth / SSO)
 
-```bash
-# Start PostgreSQL and Redis (using Docker)
-docker-compose up -d postgres redis
+Configure WorkOS if using social sign-in / SSO:
 
-# Create database
-createdb modish_mix
-
-# Run migrations (when available)
-alembic upgrade head
+```env
+WORKOS_API_KEY=your_workos_api_key
+WORKOS_CLIENT_ID=your_workos_client_id
+WORKOS_REDIRECT_URI=http://localhost:8005/api/v1/auth/workos/callback
 ```
 
-### 4. Run the Application
-
-```bash
-# Development mode
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8005
-
-# Or use the main.py
-python app/main.py
-```
-
-### 4.1 Tunnel the API through Cloudflare (optional)
-
-If you want to expose the local Docker backend at `https://modish.a3slabs.co.ke/api/v1`, configure a Cloudflare tunnel:
-
-1. Create a tunnel in Cloudflare and copy the tunnel token.
-2. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env` (or the appropriate env file).
-3. Start the stack:
-   ```bash
-   docker compose up -d app cloudflared
-   ```
-4. Ensure your Cloudflare ingress rule forwards the tunnel to `http://app:8000`.
-
-### 5. Access the API
-
-- **API Documentation**: http://localhost:8005/docs
-- **ReDoc**: http://localhost:8005/redoc
-- **Health Check**: http://localhost:8005/health
-- **OpenAPI JSON**: http://localhost:8005/openapi.json
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=app
-
-# Run specific test file
-pytest tests/test_auth.py
-
-# Run with verbose output
-pytest -v
-```
-
-## 🔧 Development
-
-### Code Quality
-
-```bash
-# Format code
-black app/ tests/
-
-# Sort imports
-isort app/ tests/
-
-# Lint code
-flake8 app/ tests/
-
-# Type checking
-mypy app/
-```
-
-### Database Migrations
-
-```bash
-# Create new migration
-alembic revision --autogenerate -m "Description of changes"
-
-# Apply migrations
-alembic upgrade head
-
-# Rollback migration
-alembic downgrade -1
-```
-
-## 📊 API Endpoints
-
-### Authentication
-- `POST /api/v1/auth/register` - User registration
-- `POST /api/v1/auth/login` - User login
-- `POST /api/v1/auth/refresh` - Refresh token
-
-### Users
-- `GET /api/v1/users/me` - Current user profile
-- `PATCH /api/v1/users/me` - Update profile
-- `GET /api/v1/users/addresses` - User addresses
-
-### Products
-- `GET /api/v1/products` - List products
-- `GET /api/v1/products/{id}` - Product details
-- `POST /api/v1/admin/products` - Create product (admin)
-
-### Cart
-- `GET /api/v1/cart` - Get cart
-- `POST /api/v1/cart/items` - Add to cart
-- `PATCH /api/v1/cart/items/{id}` - Update cart item
-
-### Orders
-- `POST /api/v1/orders/checkout` - Create order
-- `GET /api/v1/orders` - List orders
-- `GET /api/v1/orders/{id}` - Order details
-
-### Payments
-- `POST /api/v1/payments/mpesa` - M-Pesa payment
-- `POST /api/v1/payments/stripe` - Stripe payment
-- `GET /api/v1/payments/{id}` - Payment status
-
-### Currencies
-- `GET /api/v1/currencies` - List currencies
-- `POST /api/v1/currencies/convert` - Convert currency
-
-## 🔒 Security Features
-
-- **JWT Authentication**: Secure token-based authentication
-- **Rate Limiting**: Per-user and per-endpoint rate limiting
-- **CORS Protection**: Configurable cross-origin resource sharing
-- **Input Validation**: Pydantic schema validation
-- **SQL Injection Protection**: Parameterized queries with SQLAlchemy
-- **XSS Protection**: Input sanitization and output encoding
-
-## 🌍 Localization
-
-- **Primary Language**: English
-- **Fallback Language**: Swahili
-- **Default Currency**: KES (Kenyan Shilling)
-- **Timezone**: EAT (East Africa Time)
-- **Address Format**: County-based Kenyan addressing
-
-## 📱 Payment Integration
+(SSO settings may require additional organization/connection parameters depending on your setup.)
 
 ### M-Pesa
-- STK Push integration
-- Payment confirmation webhooks
-- Transaction status tracking
-- Refund processing
 
-### Stripe
-- International card payments
-- Webhook handling
-- Multi-currency support
-
-## 📊 Monitoring & Health
-
-- **Health Checks**: Database, Redis, and API status
-- **Structured Logging**: JSON format in production
-- **Performance Metrics**: Request timing and response codes
-- **Error Tracking**: Comprehensive error logging
-
-## 🚀 Deployment
-
-### Docker
-
-```bash
-# Build image
-docker build -t modish-mix-api .
-
-# Run container
-docker run -p 8000:8000 modish-mix-api
+```env
+MPESA_CONSUMER_KEY=...
+MPESA_CONSUMER_SECRET=...
+MPESA_PASSKEY=...
+MPESA_SHORTCODE=...
+MPESA_CALLBACK_URL=https://modish.a3slabs.co.ke/api/v1/payments/mpesa/callback
 ```
 
-### Kubernetes
+## Database Setup / Migrations
 
 ```bash
-# Apply manifests
-kubectl apply -f k8s/
-
-# Check status
-kubectl get pods -n modish-mix
+cd backend
+alembic upgrade head
 ```
 
-## 🤝 Contributing
+Run this after pulling backend changes, especially when payment/order schema changes are introduced. Missing migrations can cause runtime errors like missing `payments` table.
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Ensure all tests pass
-6. Submit a pull request
+## API Access (local default)
 
-## 📄 License
+- Swagger UI: `http://localhost:8005/docs`
+- ReDoc: `http://localhost:8005/redoc`
+- Health: `http://localhost:8005/health`
+- OpenAPI JSON: `http://localhost:8005/openapi.json`
 
-This project is proprietary software developed by A3S Labs for Modish Mix Store.
+## Auth Endpoints (high-use)
 
-## 📞 Support
+### Password/JWT
 
-- **Development Team**: A3S Labs
-- **Website**: [a3slabs.co.ke](https://a3slabs.co.ke)
-- **Contact**: +254724429697
-- **Email**: a3slabs@gmail.com
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
 
----
+### WorkOS
 
-**A3S Labs** | Building the future of e-commerce in Kenya and beyond.
+- `GET /api/v1/auth/workos/login`
+- `GET /api/v1/auth/workos/callback`
+- `GET /api/v1/auth/workos/debug`
+- `GET /api/v1/auth/workos/sso/login`
+- `GET /api/v1/auth/workos/sso/callback`
+
+## Payments Endpoints (high-use)
+
+- `POST /api/v1/payments/mpesa` (initiate STK push)
+- `POST /api/v1/payments/mpesa/callback` (Safaricom callback)
+- `GET /api/v1/payments/{payment_id}` (payment status)
+- `POST /api/v1/payments/mpesa/{payment_id}/sync` (manual/status sync for stuck processing payments)
+- `GET /api/v1/payments/order/{order_id}` (payments tied to order)
+
+## CORS Notes
+
+Ensure storefront/admin origins are allowed in backend config for browser calls (examples currently used):
+
+- `https://modish.a3slabs.co.ke`
+- `https://modish-storefront.vercel.app`
+
+## Testing / Quality
+
+```bash
+pytest
+pytest -v
+# optional
+pytest --cov=app
+```
+
+Common tooling (if configured in your environment):
+
+```bash
+black app tests
+isort app tests
+flake8 app tests
+mypy app
+```
+
+## Operational Notes
+
+- M-Pesa payments may remain in `processing` until callback delivery or manual sync succeeds.
+- The admin console (`modish-super`) includes dedicated payments list/detail pages to inspect transaction metadata and tied orders.
+- WorkOS callback flows can create/verify users and then issue tokens consumed by the storefront/admin apps.

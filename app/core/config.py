@@ -134,7 +134,9 @@ class Settings(BaseSettings):
         "http://localhost:8080,"
         "http://127.0.0.1:3000,"
         "http://localhost:3001,"
-        "http://localhost:5180"
+        "http://localhost:5180,"
+        "https://modish.a3slabs.co.ke,"
+        "https://modish-storefront.vercel.app"
     )
     # Allow all localhost ports by default in development (fallback if not set)
     # Note: use single backslash in regex (\d) — don't double-escape

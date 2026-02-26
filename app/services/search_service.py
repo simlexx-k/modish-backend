@@ -60,6 +60,8 @@ class SearchService:
                 "properties": {
                     "id": {"type": "integer"},
                     "sku": {"type": "keyword"},
+                    "slug": {"type": "keyword"},
+                    "name_suggest": {"type": "completion"},
                     "name": {
                         "type": "text",
                         "analyzer": "swahili_analyzer",
@@ -80,7 +82,13 @@ class SearchService:
                     "category_id": {"type": "integer"},
                     "category_name": {"type": "text", "analyzer": "swahili_analyzer"},
                     "category_slug": {"type": "keyword"},
-                    "brand": {"type": "text", "analyzer": "swahili_analyzer"},
+                    "brand": {
+                        "type": "text",
+                        "analyzer": "swahili_analyzer",
+                        "fields": {
+                            "keyword": {"type": "keyword"}
+                        }
+                    },
                     "status": {"type": "keyword"},
                     "is_active": {"type": "boolean"},
                     "tags": {"type": "keyword"},
@@ -109,6 +117,18 @@ class SearchService:
         except Exception as e:
             logger.error(f"Error creating index: {e}")
             return False
+
+    async def ensure_index_exists(self) -> bool:
+        """Ensure the search index exists before search/suggest operations."""
+        try:
+            exists = await self.es.indices.exists(index=self.index_name)
+            if exists:
+                return True
+            logger.warning(f"Search index missing; creating index: {self.index_name}")
+            return await self.create_index()
+        except Exception as e:
+            logger.error(f"Error ensuring search index exists: {e}")
+            return False
     
     async def index_product(self, product: Product, category: Optional[Category] = None) -> bool:
         """Index a single product in Elasticsearch"""
@@ -117,6 +137,8 @@ class SearchService:
             doc = {
                 "id": product.id,
                 "sku": product.sku,
+                "slug": product.slug,
+                "name_suggest": {"input": [product.name]},
                 "name": product.name,
                 "description": product.description or "",
                 "price": float(product.price),
@@ -157,6 +179,8 @@ class SearchService:
                 doc = {
                     "id": product.id,
                     "sku": product.sku,
+                    "slug": product.slug,
+                    "name_suggest": {"input": [product.name]},
                     "name": product.name,
                     "description": product.description or "",
                     "price": float(product.price),
@@ -243,7 +267,7 @@ class SearchService:
                         "terms": {"field": "category_slug", "size": 20}
                     },
                     "brands": {
-                        "terms": {"field": "brand", "size": 20}
+                        "terms": {"field": "brand.keyword", "size": 20}
                     },
                     "price_ranges": {
                         "range": {
@@ -268,7 +292,7 @@ class SearchService:
                 
                 if filters.get("brand"):
                     search_body["query"]["bool"]["filter"].append(
-                        {"term": {"brand": filters["brand"]}}
+                        {"term": {"brand.keyword": filters["brand"]}}
                     )
                 
                 if filters.get("min_price") is not None:
@@ -304,11 +328,21 @@ class SearchService:
             search_body["from"] = (page - 1) * page_size
             search_body["size"] = page_size
             
-            # Execute search
-            response = await self.es.search(
-                index=self.index_name,
-                body=search_body
-            )
+            # Execute search (auto-create missing index once and retry)
+            try:
+                response = await self.es.search(
+                    index=self.index_name,
+                    body=search_body
+                )
+            except NotFoundError:
+                logger.warning(f"Search index not found during product search; attempting auto-create: {self.index_name}")
+                created = await self.ensure_index_exists()
+                if not created:
+                    return [], 0
+                response = await self.es.search(
+                    index=self.index_name,
+                    body=search_body
+                )
             
             # Process results
             hits = response["hits"]["hits"]
@@ -347,10 +381,20 @@ class SearchService:
                 }
             }
             
-            response = await self.es.search(
-                index=self.index_name,
-                body=search_body
-            )
+            try:
+                response = await self.es.search(
+                    index=self.index_name,
+                    body=search_body
+                )
+            except NotFoundError:
+                logger.warning(f"Search index not found during suggestions; attempting auto-create: {self.index_name}")
+                created = await self.ensure_index_exists()
+                if not created:
+                    return []
+                response = await self.es.search(
+                    index=self.index_name,
+                    body=search_body
+                )
             
             suggestions = []
             for suggestion in response["suggest"]["product_suggestions"][0]["options"]:

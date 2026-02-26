@@ -65,7 +65,8 @@ stripe==7.8.0
 africastalking==1.2.8
 
 # WhatsApp Business API
-pywhatkit==5.4
+# `pywhatkit` pulls desktop GUI dependencies (pyautogui/pyscreeze) and breaks
+# headless Docker builds. This backend already uses direct API integrations.
 
 # Exchange rates
 requests==2.31.0

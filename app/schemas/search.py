@@ -50,6 +50,7 @@ class SearchResult(BaseModel):
     """Individual search result"""
     id: int = Field(..., description="Product ID")
     sku: str = Field(..., description="Product SKU")
+    slug: Optional[str] = Field(None, description="Product slug")
     name: str = Field(..., description="Product name")
     description: Optional[str] = Field(None, description="Product description")
     price: Decimal = Field(..., description="Product price")
